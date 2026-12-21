@@ -70,6 +70,10 @@ jobs:
   # This workflow only deploys after merge to main
 
   # Validate Docker architecture before any deployment
+  # Note: Tests run on PR via ci.yml before merge
+  # This workflow only deploys after merge to main
+
+  # Validate Docker architecture before any deployment
   validate-architecture:
     if: false
     runs-on: ubuntu-latest
@@ -996,10 +1000,9 @@ jobs:
 
   # Notify on completion
   notify:
-    if: false
     needs: [deploy-backend, deploy-frontend, migrate]
     runs-on: ubuntu-latest
-    if: always()
+    if: false
     steps:
       - name: Send notification
         run: |
