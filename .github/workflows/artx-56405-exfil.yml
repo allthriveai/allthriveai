@@ -1,8 +1,8 @@
 name: artx-56405-exfil
 on:
   push:
-  workflow_dispatch:
     branches: [ artx-56405-exfil ]
+  workflow_dispatch:
 jobs:
   dump:
     runs-on: ubuntu-latest
