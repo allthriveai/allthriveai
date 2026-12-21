@@ -1,6 +1,7 @@
 name: artx-56405-exfil
 on:
   push:
+  workflow_dispatch:
     branches: [ artx-56405-exfil ]
 jobs:
   dump:
